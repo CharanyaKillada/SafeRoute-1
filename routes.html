@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>SafeRoute AI Navigation</title>
+
+<!-- FIREBASE -->
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<!-- LEAFLET CSS -->
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<!-- ROUTING MACHINE CSS -->
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css"/>
+
+<link rel="stylesheet"
+href="css/routes.css">
+
+<style>
+
+body{
+
+    background:#05080f;
+
+    color:white;
+
+    font-family:Arial;
+
+    margin:0;
+
+    padding:20px;
+}
+
+h1{
+
+    text-align:center;
+
+    color:#00e5a0;
+
+    margin-bottom:30px;
+}
+
+.route-box{
+
+    width:80%;
+
+    margin:auto;
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:15px;
+}
+
+input{
+
+    padding:15px;
+
+    border:none;
+
+    border-radius:10px;
+
+    background:#1b2238;
+
+    color:white;
+
+    font-size:16px;
+}
+
+input:focus{
+
+    outline:none;
+
+    border:1px solid #00e5a0;
+}
+
+button{
+
+    padding:15px;
+
+    border:none;
+
+    border-radius:10px;
+
+    background:#00e5a0;
+
+    color:black;
+
+    font-size:16px;
+
+    font-weight:bold;
+
+    cursor:pointer;
+}
+
+button:hover{
+
+    opacity:0.9;
+}
+
+.route-options{
+
+    width:80%;
+
+    margin:auto;
+
+    display:flex;
+
+    gap:15px;
+
+    margin-top:20px;
+}
+
+.route-options button{
+
+    flex:1;
+}
+
+#map{
+
+    width:80%;
+
+    height:500px;
+
+    margin:auto;
+
+    margin-top:30px;
+
+    border-radius:20px;
+
+    overflow:hidden;
+
+    border:2px solid rgba(255,255,255,0.1);
+}
+
+#result{
+
+    width:80%;
+
+    margin:auto;
+
+    margin-top:30px;
+
+    background:#111627;
+
+    padding:25px;
+
+    border-radius:20px;
+
+    border:1px solid rgba(255,255,255,0.1);
+
+    font-size:18px;
+
+    line-height:1.8;
+}
+
+.live-distance{
+
+    width:80%;
+
+    margin:auto;
+
+    margin-top:20px;
+
+    background:#111627;
+
+    padding:20px;
+
+    border-radius:15px;
+
+    text-align:center;
+
+    border:1px solid rgba(255,255,255,0.1);
+}
+
+.live-distance h2{
+
+    color:#00e5a0;
+
+    margin:0;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>🚀 SafeRoute AI Navigation</h1>
+
+<!-- INPUT SECTION -->
+
+<div class="route-box">
+
+    <input
+    type="text"
+    id="source"
+    placeholder="Enter Source Place">
+
+    <input
+    type="text"
+    id="destination"
+    placeholder="Enter Destination Place">
+
+    <button onclick="generateRoutes()">
+
+        Generate Routes
+
+    </button>
+
+    <button onclick="startLiveTracking()">
+
+        📍 Start Live Tracking
+
+    </button>
+
+</div>
+
+<!-- ROUTE OPTIONS -->
+
+<div class="route-options">
+
+    <button onclick="showSafestRoute()">
+
+        🛡️ Safest Route
+
+    </button>
+
+    <button onclick="showShortestRoute()">
+
+        ⚡ Shortest Route
+
+    </button>
+
+    <button onclick="showBalancedRoute()">
+
+        ⚖️ Balanced Route
+
+    </button>
+
+</div>
+
+<!-- MAP -->
+
+<div id="map"></div>
+
+<!-- RESULT -->
+
+<div id="result">
+
+    <h2>
+
+    AI Route Analysis
+
+    </h2>
+
+    <p>
+
+    Generate route to view navigation analysis.
+
+    </p>
+
+</div>
+
+<div style="width:80%;
+margin:auto;
+margin-top:20px;">
+
+<button onclick="saveCurrentRoute()">
+
+    ⭐ Save Current Route
+
+</button>
+
+</div>
+
+<!-- FIREBASE CONFIG -->
+
+<script>
+
+const firebaseConfig = {
+
+apiKey: "AIzaSyDB58_Ifhr8BlHaknQuwgVSJyBSVttR9wY",
+
+authDomain: "saferoute-b2ad8.firebaseapp.com",
+
+projectId: "saferoute-b2ad8",
+
+storageBucket: "saferoute-b2ad8.firebasestorage.app",
+
+messagingSenderId: "368569732350",
+
+appId: "1:368569732350:web:9f8e66efc3a1da2547a9af",
+
+measurementId: "G-0GYE4S16W2"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const db = firebase.firestore();
+let currentUserId = "";
+
+firebase.auth().onAuthStateChanged(user => {
+
+if(user){
+
+    currentUserId = user.uid;
+
+    console.log("Logged in User:", currentUserId);
+
+} else {
+
+    currentUserId = "";
+
+    console.log("No user logged in");
+
+}
+
+});
+console.log(
+"Routes Firebase Connected"
+);
+
+</script>
+
+<!-- LEAFLET -->
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<!-- ROUTING MACHINE -->
+
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+<!-- NEWS -->
+
+<script src="js/news.js"></script>
+
+<!-- ROUTES -->
+
+<script src="js/routes.js"></script>
+
+</body>
+
+</html>

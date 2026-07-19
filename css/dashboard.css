@@ -1,0 +1,47 @@
+body{
+    background:#05080f;
+    color:white;
+    font-family:Arial;
+  }
+  
+  header{
+    padding:20px;
+    text-align:center;
+    background:#111627;
+  }
+  
+  .container{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:20px;
+    padding:30px;
+  }
+  
+  .card{
+    background:#111627;
+    padding:20px;
+    border-radius:15px;
+    text-align:center;
+    border:1px solid rgba(255,255,255,0.1);
+  }
+  
+  .card h2{
+    color:#00e5a0;
+  }
+  .card p{
+    font-size:28px;
+    font-weight:bold;
+  }
+  
+  .map-section{
+    padding:30px;
+  }
+  
+  button{
+    padding:12px 20px;
+    border:none;
+    border-radius:10px;
+    background:#00e5a0;
+    font-weight:bold;
+    cursor:pointer;
+  }

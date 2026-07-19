@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>SafeRoute AI Dashboard</title>
+
+<!-- FIREBASE -->
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<!-- LEAFLET -->
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.css"/>
+
+<style>
+
+body{
+
+    margin:0;
+    padding:0;
+    background:#05080f;
+    color:white;
+    font-family:Arial;
+}
+
+/* HEADER */
+
+header{
+
+    background:#111627;
+
+    padding:20px 40px;
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    border-bottom:1px solid rgba(255,255,255,0.1);
+}
+
+header h1{
+
+    color:#00e5a0;
+    margin:0;
+}
+
+.user-section{
+
+    display:flex;
+    align-items:center;
+    gap:15px;
+}
+
+.logout-btn{
+
+    background:#ff4d4d;
+
+    border:none;
+
+    padding:10px 15px;
+
+    border-radius:10px;
+
+    color:white;
+
+    font-weight:bold;
+
+    cursor:pointer;
+}
+
+/* CONTAINER */
+
+.container{
+
+    width:90%;
+
+    margin:auto;
+
+    margin-top:30px;
+
+    display:grid;
+
+    grid-template-columns:
+    repeat(auto-fit,minmax(320px,1fr));
+
+    gap:25px;
+}
+
+/* CARD */
+
+.card{
+
+    background:#111627;
+
+    padding:25px;
+
+    border-radius:20px;
+
+    border:1px solid rgba(255,255,255,0.1);
+
+    box-shadow:0 0 20px rgba(0,229,160,0.08);
+}
+
+.card h2{
+
+    color:#00e5a0;
+
+    margin-top:0;
+}
+
+/* INPUT */
+
+input{
+
+    width:100%;
+
+    padding:12px;
+
+    margin-top:12px;
+
+    border:none;
+
+    border-radius:10px;
+
+    background:#1b2238;
+
+    color:white;
+
+    box-sizing:border-box;
+}
+
+input:focus{
+
+    outline:none;
+
+    border:1px solid #00e5a0;
+}
+
+/* BUTTON */
+
+button{
+
+    width:100%;
+
+    padding:13px;
+
+    border:none;
+
+    border-radius:10px;
+
+    background:#00e5a0;
+
+    color:black;
+
+    font-weight:bold;
+
+    cursor:pointer;
+
+    margin-top:15px;
+}
+
+button:hover{
+
+    opacity:0.9;
+}
+
+/* SAVED ITEMS */
+
+.saved-item{
+
+    background:#1b2238;
+
+    padding:12px;
+
+    border-radius:10px;
+
+    margin-top:10px;
+
+    line-height:1.6;
+
+    cursor:pointer;
+}
+
+/* ROUTE INFO */
+
+.route-info{
+
+    width:90%;
+
+    margin:auto;
+
+    margin-top:35px;
+
+    background:#111627;
+
+    padding:25px;
+
+    border-radius:20px;
+
+    border:1px solid rgba(255,255,255,0.1);
+}
+
+.route-info h2{
+
+    color:#00e5a0;
+}
+
+/* ROUTE MAP */
+
+#savedRouteMap{
+
+    width:90%;
+
+    height:550px;
+
+    margin:auto;
+
+    margin-top:25px;
+
+    margin-bottom:40px;
+
+    border-radius:20px;
+
+    overflow:hidden;
+
+    border:2px solid rgba(255,255,255,0.1);
+}
+
+</style>
+
+</head>
+
+<body>
+
+<!-- HEADER -->
+
+<header>
+
+    <h1>🚀 SafeRoute AI Dashboard</h1>
+
+    <div class="user-section">
+
+        <span id="welcomeUser"></span>
+
+        <button
+        class="logout-btn"
+        onclick="logout()">
+
+            Logout
+
+        </button>
+
+    </div>
+
+</header>
+
+
+<!-- DASHBOARD -->
+
+<div class="container">
+
+    <!-- CONTACTS -->
+
+    <div class="card">
+
+        <h2>📞 Emergency Contacts</h2>
+
+        <input
+        type="text"
+        id="contactName"
+        placeholder="Enter Contact Name">
+
+        <input
+        type="text"
+        id="contactPhone"
+        placeholder="Enter Phone Number">
+
+        <button onclick="saveEmergencyContact()">
+
+            Save Contact
+
+        </button>
+
+        <div id="contactList"></div>
+
+    </div>
+
+
+    <!-- ROUTES -->
+
+    <div class="card">
+
+        <h2>📍 Saved Routes</h2>
+
+        <button onclick="toggleSavedRoutes()">
+
+            View Saved Routes
+
+        </button>
+
+        <div id="savedRoutes"
+        style="display:none;"></div>
+
+    </div>
+
+
+    <!-- SOS -->
+
+    <div class="card">
+
+        <h2>🆘 Emergency SOS</h2>
+
+        <p>
+
+        Send emergency alert with location
+        to saved contacts.
+
+        </p>
+
+        <button onclick="sendSOS()">
+
+            Trigger SOS Alert
+
+        </button>
+
+    </div>
+
+</div>
+
+
+<!-- ROUTE INFO -->
+
+<div class="route-info">
+
+    <h2>🗺️ Saved Route Navigation</h2>
+
+    <div id="savedRouteInfo">
+
+        Click a saved route to start navigation
+
+    </div>
+
+</div>
+
+
+<!-- OPEN NAVIGATION -->
+
+<div style="width:90%;
+margin:auto;
+margin-top:30px;">
+
+    <a href="routes.html">
+
+        <button style="width:100%;">
+
+            🗺️ Open Smart Navigation
+
+        </button>
+
+    </a>
+
+</div>
+
+
+<!-- MAP -->
+
+<div id="savedRouteMap"></div>
+
+
+<!-- FIREBASE -->
+
+<script>
+
+const firebaseConfig = {
+
+apiKey: "AIzaSyDB58_Ifhr8BlHaknQuwgVSJyBSVttR9wY",
+
+authDomain: "saferoute-b2ad8.firebaseapp.com",
+
+projectId: "saferoute-b2ad8",
+
+storageBucket: "saferoute-b2ad8.firebasestorage.app",
+
+messagingSenderId: "368569732350",
+
+appId: "1:368569732350:web:9f8e66efc3a1da2547a9af",
+
+measurementId: "G-0GYE4S16W2"
+};
+
+
+firebase.initializeApp(firebaseConfig);
+
+const db = firebase.firestore();
+let currentUserId = "";
+
+firebase.auth().onAuthStateChanged(user => {
+
+    if(user){
+
+        currentUserId = user.uid;
+
+        console.log(
+            "Current User:",
+            currentUserId
+        );
+
+        // LOAD USER DATA
+        displayContacts();
+
+        displaySavedRoutes();
+    }
+
+    else{
+
+        window.location.href =
+        "index.html";
+    }
+});
+
+console.log(
+"Firebase Connected Successfully"
+);
+
+</script>
+
+
+<!-- LEAFLET -->
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script src="https://unpkg.com/leaflet-routing-machine/dist/leaflet-routing-machine.js"></script>
+
+
+<script>
+
+/* USER */
+
+let userName =
+localStorage.getItem("userName");
+
+document.getElementById(
+    "welcomeUser"
+).innerHTML =
+"👋 Welcome, " + userName;
+
+
+/* LOGOUT */
+
+function logout(){
+
+    window.location.href =
+    "index.html";
+}
+
+
+/* LOCATION */
+
+let currentLat = 17.6868;
+
+let currentLng = 83.2185;
+
+
+navigator.geolocation.watchPosition(
+
+(position)=>{
+
+    currentLat =
+    position.coords.latitude;
+
+    currentLng =
+    position.coords.longitude;
+}
+);
+
+
+/* SAVE CONTACT */
+
+async function saveEmergencyContact(){
+
+    let name =
+    document.getElementById(
+        "contactName"
+    ).value;
+
+    let phone =
+    document.getElementById(
+        "contactPhone"
+    ).value;
+
+
+    if(name === "" || phone === ""){
+
+        alert(
+            "Please fill all fields"
+        );
+
+        return;
+    }
+
+
+    try{
+
+        await db.collection(
+            "contacts"
+        ).add({
+            userId:currentUserId,
+            name:name,
+
+            phone:phone,
+
+            createdAt:
+            new Date()
+        });
+
+
+        alert(
+            "✅ Contact Saved"
+        );
+
+
+        document.getElementById(
+            "contactName"
+        ).value = "";
+
+
+        document.getElementById(
+            "contactPhone"
+        ).value = "";
+
+
+        displayContacts();
+    }
+
+    catch(error){
+
+        console.log(error);
+
+        alert(
+            "❌ Failed To Save"
+        );
+    }
+}
+
+
+/* DISPLAY CONTACTS */
+
+async function displayContacts(){
+
+let output = "";
+
+try{
+
+    let snapshot =
+
+    await db.collection(
+        "contacts"
+    )
+
+    .where(
+        "userId",
+        "==",
+        currentUserId
+    )
+
+    .get();
+
+
+    snapshot.forEach(doc => {
+
+        let contact =
+        doc.data();
+
+
+        output += `
+
+        <div class="saved-item">
+
+            👤 ${contact.name}
+
+            <br>
+
+            📞 ${contact.phone}
+
+        </div>
+        `;
+    });
+
+
+    if(output === ""){
+
+        output = `
+
+        <div class="saved-item">
+
+            No contacts saved
+
+        </div>
+        `;
+    }
+
+
+    document.getElementById(
+        "contactList"
+    ).innerHTML = output;
+}
+
+catch(error){
+
+    console.log(error);
+}
+}
+
+/* ROUTES */
+
+function toggleSavedRoutes(){
+
+    let container =
+    document.getElementById(
+        "savedRoutes"
+    );
+
+
+    if(container.style.display === "none"){
+
+        displaySavedRoutes();
+
+        container.style.display = "block";
+    }
+
+    else{
+
+        container.style.display = "none";
+    }
+}
+
+
+/* DISPLAY ROUTES */
+
+async function displaySavedRoutes(){
+
+let output = "";
+
+
+try{
+
+    let snapshot =
+    await db.collection(
+"savedRoutes"
+)
+
+.where(
+"userId",
+"==",
+currentUserId
+)
+
+.get();
+
+
+    snapshot.forEach(doc => {
+
+        let route =
+        doc.data();
+
+
+        output += `
+
+        <div class="saved-item"
+
+        onclick="loadSavedRoute(
+
+        '${route.source}',
+
+        '${route.destination}'
+
+        )">
+
+            📍 ${route.source}
+            →
+            ${route.destination}
+
+            <br>
+
+            🕒 ${route.savedAt}
+
+        </div>
+        `;
+    });
+
+
+    if(output === ""){
+
+        output = `
+
+        <div class="saved-item">
+
+            No routes saved
+
+        </div>
+        `;
+    }
+
+
+    document.getElementById(
+        "savedRoutes"
+    ).innerHTML = output;
+}
+
+catch(error){
+
+    console.log(error);
+}
+}
+
+
+/* SOS */
+
+async function sendSOS(){
+
+    try{
+
+        let snapshot =
+        await db.collection(
+            "contacts"
+        ).get();
+
+
+        if(snapshot.empty){
+
+            alert(
+                "No emergency contacts saved"
+            );
+
+            return;
+        }
+
+
+        let firstContact =
+        snapshot.docs[0].data().phone;
+
+
+        let message =
+
+        encodeURIComponent(
+
+            "🚨 EMERGENCY ALERT!\n\n" +
+
+            "I may be in danger.\n\n" +
+
+            "My live location:\n" +
+
+            "https://maps.google.com/?q=" +
+
+            currentLat + "," + currentLng +
+
+            "\n\nSent from SafeRoute AI."
+        );
+
+
+        window.location.href =
+
+        `sms:${firstContact}?body=${message}`;
+    }
+
+    catch(error){
+
+        console.log(error);
+    }
+}
+
+
+/* MAP */
+
+let savedRouteMap =
+L.map('savedRouteMap').setView(
+    [17.6868,83.2185],
+    12
+);
+
+
+L.tileLayer(
+
+'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+
+{
+    attribution:'SafeRoute AI'
+}
+
+).addTo(savedRouteMap);
+
+
+let routingControl;
+
+let liveMarker;
+
+
+/* LOAD ROUTE */
+
+async function loadSavedRoute(
+
+source,
+destination
+
+){
+
+    const sourceData =
+    await fetch(
+
+`https://nominatim.openstreetmap.org/search?format=json&q=${source}`
+
+    );
+
+    const sourceJson =
+    await sourceData.json();
+
+
+    const destData =
+    await fetch(
+
+`https://nominatim.openstreetmap.org/search?format=json&q=${destination}`
+
+    );
+
+    const destJson =
+    await destData.json();
+
+
+    const sourceLat =
+    parseFloat(sourceJson[0].lat);
+
+    const sourceLng =
+    parseFloat(sourceJson[0].lon);
+
+
+    const destLat =
+    parseFloat(destJson[0].lat);
+
+    const destLng =
+    parseFloat(destJson[0].lon);
+
+
+    if(routingControl){
+
+        savedRouteMap.removeControl(
+            routingControl
+        );
+    }
+
+
+    routingControl =
+    L.Routing.control({
+
+        waypoints:[
+
+            L.latLng(
+                sourceLat,
+                sourceLng
+            ),
+
+            L.latLng(
+                destLat,
+                destLng
+            )
+        ],
+
+        routeWhileDragging:false,
+
+        addWaypoints:false,
+
+        draggableWaypoints:false,
+
+        fitSelectedRoutes:true,
+
+        show:false,
+
+        lineOptions:{
+            styles:[
+                {
+                    color:'green',
+                    weight:6
+                }
+            ]
+        }
+
+    }).addTo(savedRouteMap);
+
+
+    routingControl.on(
+
+        'routesfound',
+
+        function(e){
+
+            const route =
+            e.routes[0];
+
+
+            let distance =
+
+            (
+                route.summary.totalDistance
+                /1000
+            ).toFixed(2);
+
+
+            let time =
+
+            (
+                route.summary.totalTime
+                /60
+            ).toFixed(0);
+
+
+            document.getElementById(
+                "savedRouteInfo"
+            ).innerHTML = `
+
+            <h3>
+
+            📍 ${source}
+            →
+            ${destination}
+
+            </h3>
+
+            <p id="remainingDistance">
+
+            📏 Remaining Distance:
+            ${distance} km
+
+            </p>
+
+            <p id="remainingTime">
+
+            ⏱ Remaining Time:
+            ${time} mins
+
+            </p>
+            `;
+        }
+    );
+
+
+    navigator.geolocation.watchPosition(
+
+    (position)=>{
+
+        const lat =
+        position.coords.latitude;
+
+        const lng =
+        position.coords.longitude;
+
+
+        if(liveMarker){
+
+            savedRouteMap.removeLayer(
+                liveMarker
+            );
+        }
+
+
+        liveMarker =
+        L.marker([lat,lng])
+
+        .addTo(savedRouteMap)
+
+        .bindPopup(
+            "📍 You"
+        );
+
+
+        savedRouteMap.setView(
+            [lat,lng],
+            15
+        );
+
+
+        let remaining =
+
+        calculateDistance(
+
+            lat,
+            lng,
+
+            destLat,
+            destLng
+        );
+
+
+        let remainingTime =
+
+        (
+            remaining / 40
+        ) * 60;
+
+
+        document.getElementById(
+            "remainingDistance"
+        ).innerHTML =
+
+        `📏 Remaining Distance:
+        ${remaining} km`;
+
+
+        document.getElementById(
+            "remainingTime"
+        ).innerHTML =
+
+        `⏱ Remaining Time:
+        ${remainingTime.toFixed(0)} mins`;
+    });
+}
+
+
+/* DISTANCE */
+
+function calculateDistance(
+
+lat1,
+lon1,
+lat2,
+lon2
+
+){
+
+let R = 6371;
+
+let dLat =
+(lat2-lat1) * Math.PI/180;
+
+let dLon =
+(lon2-lon1) * Math.PI/180;
+
+let a =
+
+Math.sin(dLat/2)
+*
+Math.sin(dLat/2)
+
++
+
+Math.cos(lat1*Math.PI/180)
+*
+Math.cos(lat2*Math.PI/180)
+
+*
+
+Math.sin(dLon/2)
+*
+Math.sin(dLon/2);
+
+let c =
+
+2 *
+Math.atan2(
+Math.sqrt(a),
+Math.sqrt(1-a)
+);
+
+return (
+R*c
+).toFixed(2);
+}
+
+
+
+
+</script>
+
+</body>
+</html>

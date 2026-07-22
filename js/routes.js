@@ -109,7 +109,43 @@ duration:1.5
 showShortestRoute();
 
 }
+async function getMidPointPlace(lat,lng){
 
+    try{
+
+        const response = await fetch(
+
+`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}`
+
+        );
+
+        const data = await response.json();
+
+        return (
+
+            data.address.city ||
+
+            data.address.town ||
+
+            data.address.village ||
+
+            data.address.county ||
+
+            ""
+
+        );
+
+    }
+
+    catch(error){
+
+        console.log(error);
+
+        return "";
+
+    }
+
+}
 // ==========================
 // DRAW ROUTE
 // ==========================
@@ -155,35 +191,20 @@ destinationLng
 ) / 2;
 
 // SAFEST ROUTE
-if(type === "safe"){
+const routes = {
 
-color = "green";
+    shortest: L.latLng(midLat, midLng),
 
-waypoints.push(
+    safe: L.latLng(midLat + 0.08, midLng - 0.06),
 
-L.latLng(
+    balanced: L.latLng(midLat + 0.03, midLng - 0.03)
 
-midLat + 0.08,
+};
 
-midLng - 0.06
-)
-);
-}
+if(type !== "shortest"){
 
-// BALANCED
-else if(type === "balanced"){
+    waypoints.push(routes[type]);
 
-color = "orange";
-
-waypoints.push(
-
-L.latLng(
-
-midLat + 0.005,
-
-midLng - 0.005
-)
-);
 }
 
 // DESTINATION
@@ -300,7 +321,7 @@ routingControl.on(
 
 'routesfound',
 
-function(e){
+async function(e){
 
 const route =
 e.routes[0];
@@ -340,42 +361,77 @@ timeMin *= 1.3;
 timeMin =
 timeMin.toFixed(0);
 
-// AI RISK
-let risk = 0;
+// news based RISK
+const source =
+document.getElementById("source").value.trim();
+
+const destination =
+document.getElementById("destination").value.trim();
+
+let riskLat = midLat;
+let riskLng = midLng;
 
 if(type === "safe"){
 
-risk = 20;
-}
+    riskLat = midLat + 0.08;
+    riskLng = midLng - 0.06;
 
+}
 else if(type === "balanced"){
 
-risk = 45;
+    riskLat = midLat + 0.03;
+    riskLng = midLng - 0.03;
+
 }
 
-else{
+const midpoint =
+await getMidPointPlace(
+riskLat,
+riskLng
+);
 
-risk = 60;
-}
+console.log("Midpoint:", midpoint);
 
+let risk =
+await calculateNewsRisk(
+source,
+midpoint,
+destination
+);
+const distance =
+route.summary.totalDistance / 1000;
+
+// Limit between 0 and 100
+risk = Math.min(
+    Math.max(Math.round(risk),0),
+    100
+);
+const balancedScore =
+(distance * 0.4) +
+(risk * 0.6);
 // SAFETY
 const safety =
-100 - risk;
-
+Math.max(0, 100 - risk);
 // RISK TEXT
-let riskText =
-"SAFE";
+let riskText;
 
-if(risk >= 55){
+if(risk < 40){
 
-riskText =
-"MEDIUM RISK";
+    riskText = "SAFE";
+
 }
+else if(risk < 70){
 
+    riskText = "MEDIUM RISK";
+
+}
+else{
+
+    riskText = "HIGH RISK";
+
+}
 // UPDATE RESULT
-document.getElementById(
-"result"
-).innerHTML = `
+document.getElementById("result").innerHTML = `
 
 <h2>
 ${type.toUpperCase()} ROUTE
@@ -394,6 +450,11 @@ ${timeMin} mins
 <p>
 🛡 AI Safety:
 ${safety}%
+</p>
+
+<p>
+⚖️ Balanced Score:
+${balancedScore.toFixed(2)}
 </p>
 
 <p>
@@ -483,7 +544,7 @@ alert(
 return;
 }
 
-navigator.geolocation.getCurrentPosition(
+navigator.geolocation.watchPosition(
 
 (position)=>{
 
@@ -746,7 +807,6 @@ async function saveCurrentRoute() {
 
         return;
     }
-
     try {
 
         await db.collection("savedRoutes").add({
@@ -827,4 +887,13 @@ showShortestRoute();
 }
 
 }
+
+}
+function loadSavedRoute(source, destination, routeType) {
+
+    localStorage.setItem("selectedSource", source);
+    localStorage.setItem("selectedDestination", destination);
+    localStorage.setItem("selectedType", routeType);
+
+    window.location.href = "routes.html";
 }

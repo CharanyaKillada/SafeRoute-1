@@ -1,9 +1,15 @@
-async function calculateNewsRisk(place){
+// ==========================================
+// CALCULATE NEWS RISK
+// ==========================================
+
+async function calculateNewsRisk(source, midpoint, destination){
 
     try{
 
         const response = await fetch(
-            `http://localhost:3000/crime-news?place=${place}`
+
+`http://localhost:3000/crime-news?source=${encodeURIComponent(source)}&midpoint=${encodeURIComponent(midpoint)}&destination=${encodeURIComponent(destination)}`
+
         );
 
         const data = await response.json();
@@ -12,44 +18,59 @@ async function calculateNewsRisk(place){
 
         if(data.articles){
 
-            data.articles.forEach(article => {
+            data.articles.forEach(article=>{
 
                 const title =
                 article.title.toLowerCase();
 
                 if(
-                    title.includes("crime")
-                    ||
-                    title.includes("murder")
-                    ||
-                    title.includes("attack")
-                    ||
+
+                    title.includes("crime") ||
+
+                    title.includes("murder") ||
+
+                    title.includes("attack") ||
+
                     title.includes("robbery")
+
                 ){
+
                     risk += 25;
+
                 }
 
                 if(
-                    title.includes("accident")
-                    ||
+
+                    title.includes("accident") ||
+
                     title.includes("crash")
+
                 ){
+
                     risk += 15;
+
                 }
 
                 if(
-                    title.includes("traffic")
-                    ||
+
+                    title.includes("traffic") ||
+
                     title.includes("jam")
+
                 ){
+
                     risk += 10;
+
                 }
 
             });
+
         }
 
         if(risk > 100){
+
             risk = 100;
+
         }
 
         return risk;
@@ -61,5 +82,7 @@ async function calculateNewsRisk(place){
         console.log(error);
 
         return 30;
+
     }
+
 }

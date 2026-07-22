@@ -653,138 +653,109 @@ function toggleSavedRoutes(){
 
 /* DISPLAY ROUTES */
 
-async function displaySavedRoutes(){
+async function displaySavedRoutes() {
 
 let output = "";
 
+try {
 
-try{
-
-    let snapshot =
-    await db.collection(
-"savedRoutes"
-)
-
-.where(
-"userId",
-"==",
-currentUserId
-)
-
-.get();
-
+    let snapshot = await db.collection("savedRoutes")
+        .where("userId", "==", currentUserId)
+        .get();
 
     snapshot.forEach(doc => {
 
-        let route =
-        doc.data();
-
+        let route = doc.data();
 
         output += `
+            <div class="saved-item"
+                 onclick="loadSavedRoute('${route.source}','${route.destination}','${route.routeType}')">
 
-        <div class="saved-item"
+                📍 ${route.source} → ${route.destination}
 
-        onclick="loadSavedRoute(
+                <br>
 
-        '${route.source}',
+                🕒 ${route.savedAt}
 
-        '${route.destination}'
-
-        )">
-
-            📍 ${route.source}
-            →
-            ${route.destination}
-
-            <br>
-
-            🕒 ${route.savedAt}
-
-        </div>
+            </div>
         `;
+
     });
 
-
-    if(output === ""){
+    if (output === "") {
 
         output = `
-
-        <div class="saved-item">
-
-            No routes saved
-
-        </div>
+            <div class="saved-item">
+                No routes saved
+            </div>
         `;
     }
 
+    document.getElementById("savedRoutes").innerHTML = output;
 
-    document.getElementById(
-        "savedRoutes"
-    ).innerHTML = output;
-}
-
-catch(error){
+} catch (error) {
 
     console.log(error);
 }
 }
 
-
 /* SOS */
 
-async function sendSOS(){
+async function sendSOS() {
 
-    try{
+try {
 
-        let snapshot =
-        await db.collection(
-            "contacts"
-        ).get();
+    const snapshot = await db.collection("contacts")
+        .where("userId", "==", currentUserId)
+        .get();
 
+    if (snapshot.empty) {
 
-        if(snapshot.empty){
+        alert("No emergency contacts saved.");
 
-            alert(
-                "No emergency contacts saved"
-            );
-
-            return;
-        }
-
-
-        let firstContact =
-        snapshot.docs[0].data().phone;
-
-
-        let message =
-
-        encodeURIComponent(
-
-            "🚨 EMERGENCY ALERT!\n\n" +
-
-            "I may be in danger.\n\n" +
-
-            "My live location:\n" +
-
-            "https://maps.google.com/?q=" +
-
-            currentLat + "," + currentLng +
-
-            "\n\nSent from SafeRoute AI."
-        );
-
-
-        window.location.href =
-
-        `sms:${firstContact}?body=${message}`;
+        return;
     }
 
-    catch(error){
+    let phoneNumbers = [];
 
-        console.log(error);
-    }
+    snapshot.forEach(doc => {
+
+        const contact = doc.data();
+
+        phoneNumbers.push(contact.phone);
+
+    });
+
+    const message = encodeURIComponent(
+
+        "🚨 EMERGENCY ALERT!\n\n" +
+
+        "I may be in danger.\n\n" +
+
+        "My Live Location:\n" +
+
+        "https://maps.google.com/?q=" +
+
+        currentLat + "," + currentLng +
+
+        "\n\nSent from SafeRoute AI."
+
+    );
+
+    // Open SMS app with all contacts
+    window.location.href =
+        `sms:${phoneNumbers.join(",")};?body=${message}`;
+
 }
 
+catch (error) {
+
+    console.error(error);
+
+    alert("Failed to send SOS.");
+
+}
+}
 
 /* MAP */
 
@@ -813,222 +784,101 @@ let liveMarker;
 
 /* LOAD ROUTE */
 
-async function loadSavedRoute(
+async function loadSavedRoute(source, destination, routeType) {
 
-source,
-destination
+try {
 
-){
-
-    const sourceData =
-    await fetch(
-
-`https://nominatim.openstreetmap.org/search?format=json&q=${source}`
-
+    // Get source coordinates
+    const sourceResponse = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(source)}`
     );
 
-    const sourceJson =
-    await sourceData.json();
+    const sourceData = await sourceResponse.json();
 
-
-    const destData =
-    await fetch(
-
-`https://nominatim.openstreetmap.org/search?format=json&q=${destination}`
-
+    // Get destination coordinates
+    const destinationResponse = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(destination)}`
     );
 
-    const destJson =
-    await destData.json();
+    const destinationData = await destinationResponse.json();
 
+    if (sourceData.length === 0 || destinationData.length === 0) {
 
-    const sourceLat =
-    parseFloat(sourceJson[0].lat);
+        alert("Location not found.");
 
-    const sourceLng =
-    parseFloat(sourceJson[0].lon);
-
-
-    const destLat =
-    parseFloat(destJson[0].lat);
-
-    const destLng =
-    parseFloat(destJson[0].lon);
-
-
-    if(routingControl){
-
-        savedRouteMap.removeControl(
-            routingControl
-        );
+        return;
     }
 
+    const sourceLatLng = L.latLng(
+        parseFloat(sourceData[0].lat),
+        parseFloat(sourceData[0].lon)
+    );
 
-    routingControl =
-    L.Routing.control({
+    const destinationLatLng = L.latLng(
+        parseFloat(destinationData[0].lat),
+        parseFloat(destinationData[0].lon)
+    );
 
-        waypoints:[
+    // Remove previous route
+    if (routingControl) {
 
-            L.latLng(
-                sourceLat,
-                sourceLng
-            ),
+        savedRouteMap.removeControl(routingControl);
+    }
 
-            L.latLng(
-                destLat,
-                destLng
-            )
+    // Draw new route
+    routingControl = L.Routing.control({
+
+        waypoints: [
+            sourceLatLng,
+            destinationLatLng
         ],
 
-        routeWhileDragging:false,
+        routeWhileDragging: false,
+        addWaypoints: false,
+        draggableWaypoints: false,
+        fitSelectedRoutes: true,
+        show: false,
 
-        addWaypoints:false,
-
-        draggableWaypoints:false,
-
-        fitSelectedRoutes:true,
-
-        show:false,
-
-        lineOptions:{
-            styles:[
-                {
-                    color:'green',
-                    weight:6
-                }
-            ]
+        lineOptions: {
+            styles: [{
+                color: "green",
+                weight: 6
+            }]
         }
 
     }).addTo(savedRouteMap);
 
+    routingControl.on("routesfound", function (e) {
 
-    routingControl.on(
+        const route = e.routes[0];
 
-        'routesfound',
+        const distance =
+            (route.summary.totalDistance / 1000).toFixed(2);
 
-        function(e){
+        const time =
+            (route.summary.totalTime / 60).toFixed(0);
 
-            const route =
-            e.routes[0];
+        document.getElementById("savedRouteInfo").innerHTML = `
 
+            <h3>📍 ${source} → ${destination}</h3>
 
-            let distance =
+            <p>📏 Distance : ${distance} km</p>
 
-            (
-                route.summary.totalDistance
-                /1000
-            ).toFixed(2);
+            <p>⏱ Estimated Time : ${time} mins</p>
 
+            <p>🛡 Route Type : ${routeType}</p>
 
-            let time =
-
-            (
-                route.summary.totalTime
-                /60
-            ).toFixed(0);
-
-
-            document.getElementById(
-                "savedRouteInfo"
-            ).innerHTML = `
-
-            <h3>
-
-            📍 ${source}
-            →
-            ${destination}
-
-            </h3>
-
-            <p id="remainingDistance">
-
-            📏 Remaining Distance:
-            ${distance} km
-
-            </p>
-
-            <p id="remainingTime">
-
-            ⏱ Remaining Time:
-            ${time} mins
-
-            </p>
-            `;
-        }
-    );
-
-
-    navigator.geolocation.watchPosition(
-
-    (position)=>{
-
-        const lat =
-        position.coords.latitude;
-
-        const lng =
-        position.coords.longitude;
-
-
-        if(liveMarker){
-
-            savedRouteMap.removeLayer(
-                liveMarker
-            );
-        }
-
-
-        liveMarker =
-        L.marker([lat,lng])
-
-        .addTo(savedRouteMap)
-
-        .bindPopup(
-            "📍 You"
-        );
-
-
-        savedRouteMap.setView(
-            [lat,lng],
-            15
-        );
-
-
-        let remaining =
-
-        calculateDistance(
-
-            lat,
-            lng,
-
-            destLat,
-            destLng
-        );
-
-
-        let remainingTime =
-
-        (
-            remaining / 40
-        ) * 60;
-
-
-        document.getElementById(
-            "remainingDistance"
-        ).innerHTML =
-
-        `📏 Remaining Distance:
-        ${remaining} km`;
-
-
-        document.getElementById(
-            "remainingTime"
-        ).innerHTML =
-
-        `⏱ Remaining Time:
-        ${remainingTime.toFixed(0)} mins`;
+        `;
     });
-}
 
+} catch (error) {
+
+    console.error(error);
+
+    alert("Failed to load saved route.");
+
+}
+}
 
 /* DISTANCE */
 
